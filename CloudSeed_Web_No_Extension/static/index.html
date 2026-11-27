@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1019">
+  <meta name="description" content="CloudSeed Web — a simple, standalone browser interface for supported SoundCloud audio downloads.">
+  <title>CloudSeed · Web</title>
+  <link rel="icon" href="/icon128.png">
+  <link rel="stylesheet" href="/ui.css">
+  <script src="/ui.js" defer></script>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div>
+      <h1>CloudSeed<span>_</span></h1>
+      <p class="subtitle">Web edition / SoundCloud</p>
+    </div>
+    <div class="header-right"><span class="header-pill">No installation required</span></div>
+  </header>
+  <main>
+    <section>
+      <div class="section-head"><h2>SoundCloud links</h2><span id="connection" class="status">Connecting…</span></div>
+      <textarea id="urls" spellcheck="false" aria-label="SoundCloud track or playlist URLs" placeholder="Paste a SoundCloud track or playlist link here.&#10;You can also add multiple links, one per line."></textarea>
+      <div class="actions"><span class="meta">MP3 output · Track & playlist queue · No extension</span><button class="primary" id="download" type="button">Download</button></div>
+      <div id="feedback" role="status" aria-live="polite"></div>
+      <p class="hint download-hint">Works with supported, full-length, unprotected sources. Some tracks require SoundCloud sign-in or protected playback and cannot be downloaded here. Download only audio you own or have permission to save.</p>
+    </section>
+    <section>
+      <div class="section-head"><h2>Download queue</h2><div class="inline-links"><button class="ghost" id="retry" type="button">Retry failed</button><button class="ghost" id="clear" type="button">Clear finished</button></div></div>
+      <div id="queue"><div class="queue-empty">Nothing queued. Paste a link above to start.</div></div>
+    </section>
+    <section>
+      <div class="section-head"><h2>How it works</h2></div>
+      <div class="how">
+        <div><strong>01 · Paste</strong><span>Enter a track or playlist URL.</span></div>
+        <div><strong>02 · Convert</strong><span>CloudSeed prepares supported audio as MP3.</span></div>
+        <div><strong>03 · Save</strong><span>Your file downloads automatically when ready; use Save again if blocked.</span></div>
+      </div>
+    </section>
+    <section>
+      <details>
+        <summary>Settings, supported files & privacy</summary>
+        <p><strong>Individual tracks:</strong> saved as <strong>Artist - Song.mp3</strong> in your browser's download location. Your browser controls the folder and may append a number to duplicate filenames.</p>
+        <p><strong>Playlists:</strong> downloaded as a ZIP containing a named playlist folder with MP3s. Limited to 25 tracks per playlist on the free server.</p>
+        <p><strong>Quality:</strong> CloudSeed reports the source codec and reported bitrate when available. Exporting an MP3 at 320 kbps does not improve a lower-quality source. If source quality is unknown, it is labelled unknown.</p>
+        <p><strong>Not supported:</strong> DRM, Go+ protected media, inaccessible/private streams, or preview-only audio. Spotify downloads are not part of this web edition.</p>
+        <p><strong>Privacy:</strong> No sign-in is required. Links are processed temporarily on the server; ready files and job records expire after about 45 minutes. The server does not ask for SoundCloud credentials or read browser cookies.</p>
+        <p><strong>Availability:</strong> Free hosting may take a little time to start after inactivity and has traffic, time and size limits. Public tracks are not guaranteed to work because upstream access and formats change.</p>
+      </details>
+    </section>
+    <footer>CloudSeed Web · Experimental standalone build</footer>
+  </main>
+</div>
+</body>
+</html>

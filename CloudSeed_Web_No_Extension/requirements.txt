@@ -1,0 +1,2 @@
+# Runtime audio tool installed via the Dockerfile, not pip.
+# App server itself uses only Python's standard library.
