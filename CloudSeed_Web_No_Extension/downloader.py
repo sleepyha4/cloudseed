@@ -17,7 +17,7 @@ import threading
 import time
 import zipfile
 from pathlib import Path
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 MAX_TRACKS = 25
 MAX_TRACK_DURATION = 2 * 60 * 60
@@ -47,8 +47,12 @@ def normalise_soundcloud_url(raw: str) -> str:
                 raise ValueError()
         elif len(parts) < 2 or parts[0].lower() in SKIP_PATHS:
             raise ValueError()
-        # Preserve private-share query parameters. No server-side arbitrary URL fetching.
-        return urlunsplit(("https", host, path, u.query, ""))
+        # Preserve private-share parameters such as secret_token. Remove tracking
+        # parameters, which add noise and do not affect media authorization.
+        query = urlencode([(k, v) for k, v in parse_qsl(u.query, keep_blank_values=True)
+                           if not (k.lower().startswith("utm_") or k.lower() in
+                                   {"si", "fbclid", "gclid", "mc_cid", "mc_eid"})])
+        return urlunsplit(("https", host, path, query, ""))
     except (ValueError, UnicodeError):
         raise DownloadError("Paste a valid SoundCloud track or playlist link.")
 
@@ -126,27 +130,59 @@ def explain_error(detail: str) -> str:
         return "This track requires protected playback and cannot be downloaded here."
     if any(s in message for s in ("preview", "30 second", "30-second")):
         return "Only a preview is available. CloudSeed will not save it as a full track."
-    if any(s in message for s in ("403", "forbidden", "sign in", "login", "authentication")):
-        return "SoundCloud did not allow access to the full audio from this server (403 or sign-in required)."
+    if any(s in message for s in ("403", "forbidden", "sign in", "login", "authentication", "401", "unauthorized")):
+        return "SoundCloud did not allow this server to access the track (403 or sign-in required)."
     if any(s in message for s in ("429", "rate limit", "too many requests")):
         return "SoundCloud rate-limited the server. Try again later."
+    if any(s in message for s in ("404", "not found")):
+        return "SoundCloud returned 404. The track may be unavailable, or its metadata endpoint may have changed."
+    if any(s in message for s in ("timed out", "timeout", "connection reset", "network is unreachable")):
+        return "SoundCloud metadata request timed out or was interrupted. Please retry."
     if any(s in message for s in ("unsupported url", "unable to extract", "client id")):
         return "SoundCloud changed or restricted this link. The server could not resolve it."
     return (detail or "Download failed")[-230:]
 
 
 def get_info(url: str, flat: bool = False) -> dict:
-    args = ["yt-dlp", "--no-warnings", "--no-call-home", "--skip-download",
-            "--dump-single-json", "--socket-timeout", "20", "--retries", "2"]
-    if flat:
-        args += ["--flat-playlist", "--playlist-end", str(MAX_TRACKS + 1)]
-    else:
-        args += ["--no-playlist"]
-    out = command(args + [url], timeout=70)
+    """Obtain structured metadata directly, without parsing mixed CLI output.
+
+    The earlier build merged yt-dlp's stderr with stdout, then treated the
+    resulting text as JSON. Successful lookups could therefore fail with the
+    misleading 'Could not read SoundCloud track details' message.
+    """
     try:
-        return json.loads(out)
-    except json.JSONDecodeError as e:
-        raise DownloadError("Could not read SoundCloud track details.") from e
+        import yt_dlp
+    except ImportError as e:
+        raise DownloadError("Server metadata tools are missing. Check the deployment build logs.") from e
+
+    options = {
+        "quiet": True,
+        "no_warnings": True,
+        "skip_download": True,
+        "noplaylist": not flat,
+        "extract_flat": "in_playlist" if flat else False,
+        "playlistend": MAX_TRACKS + 1,
+        "socket_timeout": 20,
+        "retries": 2,
+        "fragment_retries": 2,
+        "ignoreerrors": False,
+        "cachedir": False,
+    }
+    try:
+        with yt_dlp.YoutubeDL(options) as ydl:
+            result = ydl.extract_info(url, download=False)
+    except Exception as exc:
+        # Show known upstream reasons, not a misleading JSON parsing failure.
+        # Never expose the full exception: it can contain private share tokens.
+        detail = str(exc)
+        diagnostic = explain_error(detail)
+        if diagnostic == (detail or "Download failed")[-230:]:
+            diagnostic = "SoundCloud metadata lookup failed. Check the Render service logs or try another public track."
+        print(f"[cloudseed] SoundCloud metadata lookup error: {type(exc).__name__} ({diagnostic})", flush=True)
+        raise DownloadError(diagnostic) from exc
+    if not isinstance(result, dict):
+        raise DownloadError("SoundCloud returned no track details. The track may be private or unavailable.")
+    return result
 
 
 def choose_format(info: dict) -> dict:
