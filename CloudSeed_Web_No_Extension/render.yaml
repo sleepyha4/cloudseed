@@ -1,7 +1,9 @@
+
 services:
   - type: web
     name: cloudseed-web
     runtime: docker
     plan: free
+    rootDir: CloudSeed_Web_No_Extension
     healthCheckPath: /api/health
     autoDeployTrigger: commit
